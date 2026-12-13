@@ -77,30 +77,50 @@ for _ in range(20):
         pass
     time.sleep(15)
 
-def enviar(segmento):
-    cuerpo = {"app_id": app_id, "target_channel": "push", "included_segments": [segmento],
-              "headings": {"en": encabezado, "es": encabezado}, "contents": {"en": texto, "es": texto},
-              "url": enlace, "chrome_web_icon": sitio + "iconos/icon-192.png"}
-    estado, resp = 0, ""
-    for esquema in ("Key", "Basic"):   # "Basic" es para claves antiguas de OneSignal
-        req = urllib.request.Request("https://api.onesignal.com/notifications?c=push", data=json.dumps(cuerpo).encode(),
-                                     headers={"Authorization": f"{esquema} {clave}", "Content-Type": "application/json"}, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.status, r.read().decode()
-        except urllib.error.HTTPError as e:
-            estado, resp = e.code, e.read().decode()
-        if estado not in (401, 403):
-            break
-    return estado, resp
+def pedir(metodo, url, cuerpo=None):
+    datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+    req = urllib.request.Request(url, data=datos, method=metodo,
+                                 headers={"Authorization": f"Key {clave}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
 
-for clave in candidatas:
-    estado, resp = enviar("Total Subscriptions")
-    if estado >= 400 and estado not in (401, 403) or "segment" in resp.lower() and "error" in resp.lower():
-        estado, resp = enviar("Subscribed Users")   # nombre antiguo del grupo "todos"
-    if estado not in (401, 403):
-        break
-    print(f"Candidata {candidatas.index(clave)+1} ({len(clave)} caracteres) no sirvió.")
+aviso = {"app_id": app_id, "target_channel": "push",
+         "headings": {"en": encabezado, "es": encabezado}, "contents": {"en": texto, "es": texto},
+         "url": enlace, "chrome_web_icon": sitio + "iconos/icon-192.png"}
+
+def suscritos():
+    """Todos los teléfonos y computadores suscritos (de a 300 por página)."""
+    ids, desde = [], 0
+    while True:
+        e, r = pedir("GET", f"https://onesignal.com/api/v1/players?app_id={app_id}&limit=300&offset={desde}")
+        if e >= 400:
+            print("No pude leer la lista de suscritos:", e, r[:200])
+            return ids
+        lote = json.loads(r).get("players", [])
+        ids += [p["id"] for p in lote if p.get("id") and not p.get("invalid_identifier")
+                and (p.get("notification_types") is None or p.get("notification_types") > 0)]
+        if len(lote) < 300:
+            return ids
+        desde += 300
+
+# 1) A todos por grupo. 2) Si OneSignal dice que el grupo no tiene a nadie, directo a cada suscrito.
+estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(aviso, included_segments=["Total Subscriptions"]))
+if estado in (401, 403):
+    print("OneSignal rechazó la clave:", estado, resp); sys.exit(1)
+if estado >= 400 or "errors" in resp:
+    ids = suscritos()
+    print(f"El grupo no funcionó ({resp[:120]}); mando directo a {len(ids)} suscrito(s).")
+    if ids:
+        for i in range(0, len(ids), 2000):
+            estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(aviso, include_subscription_ids=ids[i:i+2000]))
+            resp = re.sub(r'"id":\s*"[^"]*"', '"id":"(ok)"', resp)
+            print("Envío directo:", estado, resp)
+    else:
+        print("No hay nadie suscrito todavía: no se manda nada.")
+        sys.exit(0)
 print(estado, resp)
 try:
     errores = json.loads(resp).get("errors")
