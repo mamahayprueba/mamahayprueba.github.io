@@ -1,0 +1,26 @@
+# Manda un aviso al teléfono de quien activó los avisos cuando se sube una guía nueva.
+name: Avisar guías nuevas
+on:
+  push:
+    branches: [main]
+    paths: ["guias/**"]
+permissions:
+  contents: read
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: herramientas
+      - run: python3 herramientas/avisar_guias.py
+        env:
+          ANTES: ${{ github.event.before }}
+          DESPUES: ${{ github.sha }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+          SITIO: https://mamahayprueba.github.io/
+          ONESIGNAL_APP_ID: 7e5e2743-72a7-4369-811f-2e9f8978aee0
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}

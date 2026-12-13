@@ -35,6 +35,8 @@
   header .lema2{font-size:.92em;opacity:.85}
   .instalar{margin-top:10px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--accent-2);border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.15)}
   .instalar[hidden]{display:none}
+  .instalar + .instalar{margin-left:6px}
+  .instalar.activo{background:#e9fbef;color:#167a3e}
   dialog#ayuda{border:0;border-radius:18px;padding:22px;max-width:340px;background:var(--card);color:var(--text)}
   dialog#ayuda::backdrop{background:rgba(15,18,25,.6)}
   dialog#ayuda h3{margin:0 0 8px}
@@ -276,7 +278,7 @@
       <h1 class="sr">¡Mamá, hay prueba!</h1>
       <p class="lema">Guías listas para salvar la tarde.</p>
       <p class="lema2">Resúmenes y ejercicios sin estrés, material de estudio listo para imprimir.</p>
-      <button class="instalar" id="instalar" hidden>📲 Agregar al celular</button>
+      <button class="instalar" id="instalar" hidden>📲 Agregar al celular</button><button class="instalar" id="avisos" hidden>🔔 Avisarme de guías nuevas</button>
     </div>
   </div>
   <button class="libro" id="libro" type="button" aria-label="Libro: toca para pasar la página" title="¡Toca para pasar la página!">
@@ -336,7 +338,7 @@
 </dialog>
 
 <dialog id="ayuda">
-  <h3>📲 Agregar al celular</h3>
+  <h3 id="ayudaTitulo">📲 Agregar al celular</h3>
   <p id="ayudaTexto"></p>
   <ol id="ayudaPasos"></ol>
   <button id="ayudaCopiar" class="sec" hidden>📋 Copiar enlace</button>
@@ -553,6 +555,7 @@ const yaInstalada = matchMedia("(display-mode: standalone)").matches || navigato
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; if (!yaInstalada) botonInstalar.hidden = false; });
 if (!yaInstalada && (esIOS || matchMedia("(pointer:coarse)").matches)) botonInstalar.hidden = false;
 function ayuda(texto, pasos, opciones = {}){
+  document.getElementById("ayudaTitulo").textContent = opciones.titulo || "📲 Agregar al celular";
   document.getElementById("ayudaTexto").textContent = texto;
   document.getElementById("ayudaPasos").innerHTML = pasos.map(p => `<li><span>${p}</span></li>`).join("");
   document.getElementById("ayudaFlecha").hidden = !opciones.flecha;
@@ -645,7 +648,8 @@ async function cargarGuias(){
   const h = location.hostname;
   if (!h.endsWith(".github.io")) return fetch("guias.json").then(r=>r.ok?r.json():Promise.reject()).catch(()=>EJEMPLO).then(a => ({guias:a, descs:[]}));
   const usuario = h.replace(".github.io","");
-  const repo = location.pathname.split("/").filter(Boolean)[0] || h;
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  const repo = seg && !seg.includes(".") ? seg : h;   // en mamahayprueba.github.io el repo se llama igual que el sitio
   for (const rama of ["main","master"]) {
     const r = await fetch(`https://api.github.com/repos/${usuario}/${repo}/git/trees/${rama}?recursive=1`, {cache:"no-store"});
     if (r.ok) { const d = await r.json(); return desdeRutas(d.tree.filter(t=>t.type==="blob").map(t=>t.path)); }
@@ -712,6 +716,62 @@ cargarGuias().then(async d => {
   guias = []; pintar();
   document.getElementById("list").innerHTML = `<div class="empty">No pudimos cargar las guías. Intenta de nuevo en unos minutos.</div>`;
 });
+</script>
+<script>
+/* ---------- Avisos de guías nuevas (notificaciones del teléfono, con OneSignal) ---------- */
+const ONESIGNAL_APP_ID = "7e5e2743-72a7-4369-811f-2e9f8978aee0";   // App ID de OneSignal
+(function(){
+  const boton = document.getElementById("avisos");
+  if (!ONESIGNAL_APP_ID || !location.hostname.endsWith(".github.io")) return;
+  const carpeta = location.pathname.replace(/[^/]*$/, "");   // carpeta de la página: "/" en mamahayprueba.github.io
+  const pasosIOS = esSafariIOS
+    ? [`Toca <b>Compartir</b> ${ICONO_COMPARTIR} y elige <b>Agregar a inicio</b>.`, "Abre la app desde el ícono nuevo en tu pantalla.", "Ahí toca <b>🔔 Avisarme de guías nuevas</b>."]
+    : ["Abre esta página en <b>Safari</b> (toca <b>Copiar enlace</b>).", `En Safari toca <b>Compartir</b> ${ICONO_COMPARTIR} y elige <b>Agregar a inicio</b>.`, "Abre la app desde el ícono y toca <b>🔔 Avisarme de guías nuevas</b>."];
+  // iPhone en el navegador: los avisos solo funcionan desde la app agregada a inicio
+  if (esIOS && !yaInstalada) {
+    boton.hidden = false;
+    boton.addEventListener("click", () => ayuda("En iPhone los avisos llegan solo a la app agregada a tu pantalla de inicio:", pasosIOS, { titulo: "🔔 Avisos de guías nuevas", copiar: !esSafariIOS }));
+    return;
+  }
+  const s = document.createElement("script");
+  s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true;
+  document.head.appendChild(s);
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal){
+    await OneSignal.init({
+      appId: ONESIGNAL_APP_ID,
+      safari_web_id: "web.onesignal.auto.03c56528-3ec2-4727-882a-5ccb48032a98",
+      serviceWorkerPath: carpeta.slice(1) + "OneSignalSDKWorker.js",
+      serviceWorkerParam: { scope: carpeta },
+      notifyButton: { enable: false },
+      promptOptions: { slidedown: { prompts: [] } }
+    });
+    if (!OneSignal.Notifications.isPushSupported()) return;
+    const pintar = () => {
+      const si = OneSignal.User.PushSubscription.optedIn && OneSignal.Notifications.permission;
+      boton.textContent = si ? "🔔 Avisos activados ✓" : "🔔 Avisarme de guías nuevas";
+      boton.classList.toggle("activo", !!si);
+      boton.hidden = false;
+    };
+    pintar();
+    OneSignal.User.PushSubscription.addEventListener("change", pintar);
+    OneSignal.Notifications.addEventListener("permissionChange", pintar);
+    boton.addEventListener("click", async () => {
+      if (OneSignal.User.PushSubscription.optedIn && OneSignal.Notifications.permission) {
+        if (confirm("¿Dejar de recibir avisos cuando se sube una guía nueva?")) await OneSignal.User.PushSubscription.optOut();
+        return pintar();
+      }
+      if (typeof Notification !== "undefined" && Notification.permission === "denied") {
+        return ayuda("Tu teléfono tiene bloqueados los avisos de esta app. Para activarlos:", esIOS
+          ? ["Abre <b>Ajustes</b> del iPhone y entra a <b>Notificaciones</b>.", "Busca <b>¡Mamá, hay prueba!</b>.", "Activa <b>Permitir notificaciones</b>."]
+          : ["Toca el candado o el menú <b>⋮</b> del navegador.", "Entra a <b>Configuración del sitio</b> o <b>Notificaciones</b>.", "Elige <b>Permitir</b>."], { titulo: "🔔 Avisos de guías nuevas" });
+      }
+      await OneSignal.Notifications.requestPermission();
+      if (OneSignal.Notifications.permission && !OneSignal.User.PushSubscription.optedIn) await OneSignal.User.PushSubscription.optIn();
+      pintar();
+    });
+  });
+})();
 </script>
 <script>
 /* Libro que pasa las páginas + tubo de ensayo (interactivos) */
