@@ -12,7 +12,7 @@ SEGURO = "-_.!~*'()"   # lo mismo que encodeURIComponent de la página
 
 antes, despues = os.environ["ANTES"], os.environ["DESPUES"]
 sitio = os.environ["SITIO"].rstrip("/") + "/"
-app_id, clave = os.environ.get("ONESIGNAL_APP_ID", ""), os.environ.get("ONESIGNAL_API_KEY", "")
+app_id, clave = os.environ.get("ONESIGNAL_APP_ID", "").strip(), os.environ.get("ONESIGNAL_API_KEY", "").strip()   # strip: la clave guardada puede traer un salto de línea
 
 if "sin aviso" in os.environ.get("MENSAJE", "").lower():
     sys.exit("El commit dice 'sin aviso': no se manda nada.")
