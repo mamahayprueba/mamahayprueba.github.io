@@ -182,6 +182,28 @@
   .tools h2{margin:0;flex:1;min-width:200px}
   .search{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;flex:1;min-width:200px;max-width:340px}
   .search input{border:0;outline:0;font:inherit;font-size:16px;width:100%;background:transparent;color:var(--text)}
+  /* ---------- Buscador en todos los cursos ---------- */
+  .buscador{display:flex;align-items:center;gap:6px;background:var(--card);border:2px solid var(--card);border-radius:18px;padding:6px 6px 6px 14px;margin:0 0 14px;box-shadow:0 8px 24px rgba(0,0,0,.10);transition:border-color .15s}
+  .buscador:focus-within{border-color:var(--accent)}
+  .caja-buscar{display:flex;align-items:center;gap:10px;flex:1;min-width:0;font-size:20px;cursor:text}
+  .caja-buscar input{border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:17px;font-weight:700;width:100%;padding:10px 0;min-width:0}
+  .caja-buscar input::placeholder{color:var(--muted);font-weight:600}
+  .caja-buscar input::-webkit-search-cancel-button{display:none}
+  #limpiarBusqueda{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:rgba(127,127,127,.14);color:var(--text);font-size:18px;cursor:pointer}
+  #limpiarBusqueda[hidden]{display:none}
+  #resultados h2{margin:6px 2px 12px}
+  .resultados{display:flex;flex-direction:column;gap:10px;padding-bottom:40px}
+  .res{--c:var(--otros);display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:10px}
+  .res .mini{position:relative;flex:none;width:62px;height:80px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid var(--line);display:grid;place-items:center;padding:0;cursor:pointer}
+  .res .mini:disabled{cursor:default}
+  .res .mini canvas,.res .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+  .res .mini .ph{font-size:26px;opacity:.5}
+  .res .info{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+  .res .abrir{background:none;border:0;padding:0;margin:0;text-align:left;color:var(--text);cursor:pointer;font-weight:800;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+  .res .donde{background:none;border:0;padding:0;margin:0;text-align:left;color:var(--c);cursor:pointer;font-size:13.5px;font-weight:800}
+  .res .donde:hover{text-decoration:underline}
+  .res .btn{flex:none;width:44px;padding:0}
+  .res mark{background:#ffe27a;color:#22252b;border-radius:3px;padding:0 1px}
   .galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;padding-bottom:40px}
   .tarjeta{--c:var(--otros);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(0,0,0,.04);transition:transform .15s, box-shadow .15s}
   .tarjeta:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.09)}
@@ -299,6 +321,15 @@
 </header>
 
 <div class="panel">
+  <div class="buscador" role="search">
+    <label class="caja-buscar"><span aria-hidden="true">🔎</span><input id="buscar" type="search" placeholder="Busca una guía por tema" autocomplete="off" enterkeyhint="search" aria-label="Buscar guía en todos los cursos"></label>
+    <button id="limpiarBusqueda" type="button" aria-label="Borrar búsqueda" hidden>✕</button>
+  </div>
+  <div id="resultados" hidden>
+    <h2 id="tituloResultados" aria-live="polite"></h2>
+    <div class="resultados" id="listaResultados"></div>
+  </div>
+  <div id="explorar">
   <aside class="aviso" aria-label="Sobre esta página">
     <div class="ic" aria-hidden="true">💜</div>
     <div>
@@ -319,10 +350,10 @@
 
   <div class="tools" id="herramientas">
     <h2 id="tituloLista">Guías</h2>
-    <label class="search"><span aria-hidden="true">🔎</span><input id="q" type="search" placeholder="Buscar guía"></label>
   </div>
   <p class="descLista" id="descLista" hidden></p>
   <div class="galeria" id="list"></div>
+  </div>
 </div>
 <footer>Página hecha por apoderados · Se actualiza cada vez que se sube una guía nueva</footer>
 
@@ -447,7 +478,6 @@ function pintarMaterias(){
 const vacio = `<div class="empty"><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M20 22c13-5 26-5 40 3v44c-14-8-27-8-40-3z" fill="#fff" stroke="#9aa0aa" stroke-width="3" stroke-linejoin="round"/><path d="M100 22c-13-5-26-5-40 3v44c14-8 27-8 40-3z" fill="#fff" stroke="#9aa0aa" stroke-width="3" stroke-linejoin="round"/><path d="M88 8l3 7 7 .7-5.3 4.8 1.5 7-6.2-3.6-6.2 3.6 1.5-7-5.3-4.8 7-.7z" fill="#ffd54a"/></svg>Todavía no hay guías aquí. ¡Pronto se subirán!</div>`;
 
 function pintarLista(){
-  const q = document.getElementById("q").value.trim().toLowerCase();
   document.getElementById("tituloLista").textContent = materia ? (unidad ? `${nom(materia)} · ${bonito(unidad)}` : nom(materia)) : `Todas las guías de ${gra(curso)}`;
   const dl = document.getElementById("descLista");
   const txt = materia ? (descr[`${curso}|${materia}|${unidad || ""}`] || "") : "";
@@ -455,9 +485,9 @@ function pintarLista(){
   // Las guías solo se muestran al entrar a una carpeta: asignatura sin unidades, o una unidad elegida
   const us = materia ? unidadesDe(curso, materia) : [];
   const sinElegir = !materia || (us.length && !unidad);
-  const res = guias.filter(g => g.curso===curso && materia && g.asig===materia && (unidad ? g.unidad===unidad : (!us.length || !g.unidad)) && (g.titulo+" "+g.asig+" "+nom(g.asig)).toLowerCase().includes(q))
+  const res = guias.filter(g => g.curso===curso && materia && g.asig===materia && (unidad ? g.unidad===unidad : (!us.length || !g.unidad)))
                    .sort((a,b)=>b.fecha.localeCompare(a.fecha) || a.titulo.localeCompare(b.titulo));
-  const ocultar = !materia || (sinElegir && !res.length && !q);
+  const ocultar = !materia || (sinElegir && !res.length);
   document.getElementById("herramientas").style.display = ocultar ? "none" : "";
   document.getElementById("list").style.display = ocultar ? "none" : "";
   if (ocultar) { document.getElementById("list").innerHTML = ""; return; }
@@ -493,7 +523,7 @@ function pintarUnidades(){
       <b>${esc(bonito(u))}</b><span>${n} guía${n===1?"":"s"}</span>${d ? `<em class="desc">${esc(d)}</em>` : ""}</button>`;
   }).join("");
 }
-function pintar(){ pintarCursos(); pintarMaterias(); pintarUnidades(); pintarLista(); }
+function pintar(){ pintarCursos(); pintarMaterias(); pintarUnidades(); pintarLista(); pintarBusqueda(); }
 
 // ---------- Visor ----------
 const visor = document.getElementById("visor");
@@ -603,7 +633,163 @@ document.getElementById("list").addEventListener("click", e => {
   const b = e.target.closest("[data-ver]"); if(!b) return;
   abrirVisor(guias[+b.dataset.ver]);
 });
-document.getElementById("q").addEventListener("input", pintarLista);
+
+// ---------- Buscador en todos los cursos y asignaturas ----------
+// Busca en el nombre de la guía, la asignatura, el curso y el capítulo.
+// Entiende palabras en español o en inglés (ej.: "fracciones" encuentra "Fractions").
+const normal = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/_/g, " ");
+const ORDINAL = {"1° Básico":"primero primer","2° Básico":"segundo","3° Básico":"tercero tercer","4° Básico":"cuarto","5° Básico":"quinto"};
+// Cada línea: palabras en español | en inglés (sin tildes, solo el comienzo de la palabra)
+const DICCIONARIO = `
+fraccion | fraction
+numero,cifra,digito | number,numeral,digit
+suma,sumar,adicion | addition,adding
+resta,restar,sustraccion | subtraction,subtract
+multiplica,tablas | multiplication,multiply,times
+division,dividir,reparti | division,divide,dividing
+posicional,posicion | place value
+valor | value
+compon,composic | compos
+descompon,descomposic | decompos
+representa | represent
+redondea,aproxima | round,estimat
+compara,mayor,menor | compar,greater,less
+geometri | geometr
+figura,forma | shape,figure
+angulo | angle
+medida,medir,medicion | measur
+longitud,largo | length
+hora,reloj,tiempo | time,clock,hour
+dinero,moneda,billete | money,coin
+patron,secuencia | pattern,sequence
+grafico | graph,chart
+dato | data
+problema | problem
+ecuacion | equation
+perimetro | perimeter
+planta | plant
+animal | animal
+agua | water
+cuerpo | body
+tierra,planeta | earth,planet
+energia | energy
+ser vivo,seres vivos | living
+clima | weather,climate
+ciclo | cycle
+prueba,examen,evaluacion,control | test,quiz,exam,assessment
+repaso | review
+ejercicio,practica,actividad | exercise,practice,activit,worksheet
+lectura,leer | reading
+escritura,escribir | writing
+comprension | comprehension
+vocabulario,palabra | vocabulary,word
+letra,abecedario,alfabeto | letter,alphabet
+sonido,fonetica | phonics,sound
+oracion | sentence
+gramatica | grammar
+verbo | verb
+sustantivo | noun
+adjetivo | adjective
+articulo | article
+familia | family
+color | colou
+texto,libro,tomo | text,book,volume
+capitulo,unidad | chapter,unit
+ciencia | science
+matematica | math
+historia,sociedad | social studies,history
+ingles | english
+lenguaje,lengua | language`.trim().split("\n").map(l => l.split("|").flatMap(p => p.split(",")).map(x => normal(x).trim()).filter(Boolean));
+const VACIAS = new Set("de del la las el los lo y e o en con para por un una unos unas a al sobre que the of and in on to for guia guias guide guides".split(" "));
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const parecida = (w, s) => s.length <= 4 ? (w === s || w === s + "s" || w === s + "es") : (w.startsWith(s) || (w.length >= 4 && s.startsWith(w)));
+function variantesDe(w){
+  const v = new Set([w]);
+  DICCIONARIO.forEach(grupo => { if (grupo.some(s => parecida(w, s))) grupo.forEach(s => v.add(s)); });
+  return [...v];
+}
+// La palabra escrita (4+ letras) puede estar dentro de otra; las traducidas y las cortas, al comienzo de una palabra
+const esta = (texto, x, propia) => propia && x.length >= 4 ? texto.includes(x) : new RegExp("(^|[^a-z0-9])" + escRe(x)).test(texto);
+function textoDe(g){
+  return normal([g.titulo, nom(g.asig), g.asig, gra(g.curso), g.curso, g.curso.replace("°", ""), ORDINAL[g.curso] || "", g.unidad || "", g.unidad ? bonito(g.unidad) : "",
+    descr[`${g.curso}|${g.asig}|${g.unidad || ""}`] || ""].join(" | "));   // también lo que dice la descripción de la carpeta
+}
+function buscarGuias(consulta){
+  let palabras = normal(consulta).split(/[^a-z0-9]+/).filter(Boolean);
+  const utiles = palabras.filter(w => !VACIAS.has(w));
+  if (utiles.length) palabras = utiles;
+  const pedidas = palabras.map(w => ({w, vs: variantesDe(w)}));
+  const res = [];
+  guias.forEach(g => {
+    const todo = textoDe(g), tit = normal(g.titulo);
+    let puntos = 0;
+    for (const {w, vs} of pedidas) {
+      let mejor = 0;
+      for (const x of vs) {
+        const propia = x === w;
+        if (esta(tit, x, propia)) mejor = Math.max(mejor, propia ? 3 : 2);
+        else if (esta(todo, x, propia)) mejor = Math.max(mejor, 1);
+      }
+      if (!mejor) return;   // todas las palabras tienen que aparecer
+      puntos += mejor;
+    }
+    res.push({g, puntos});
+  });
+  res.sort((a, b) => b.puntos - a.puntos || (b.g.fecha || "").localeCompare(a.g.fecha || "") || a.g.titulo.localeCompare(b.g.titulo, "es"));
+  return {res: res.map(r => r.g), marcar: [...new Set(pedidas.flatMap(p => p.vs))].filter(x => x.length >= 2)};
+}
+// Pinta en amarillo las partes del nombre que coinciden con la búsqueda
+function resaltar(texto, marcar){
+  const letras = [...String(texto)], idx = []; let plano = "";
+  letras.forEach((ch, i) => { const n = normal(ch); for (const _ of n) idx.push(i); plano += n; });
+  const si = new Array(letras.length).fill(false);
+  marcar.forEach(x => { let p = plano.indexOf(x); while (p >= 0) { let k = p; while (k < p + x.length || (k < plano.length && /[a-z0-9]/.test(plano[k]))) si[idx[k++]] = true; p = plano.indexOf(x, k); } });   // marca la palabra completa
+  let html = "", abierto = false;
+  letras.forEach((ch, i) => { if (si[i] && !abierto) { html += "<mark>"; abierto = true; } if (!si[i] && abierto) { html += "</mark>"; abierto = false; } html += esc(ch); });
+  return html + (abierto ? "</mark>" : "");
+}
+const donde = g => [nom(g.asig), gra(g.curso), g.unidad ? bonito(g.unidad) : ""].filter(Boolean).join(" · ");
+let guiasCargadas = false;
+function pintarBusqueda(){
+  const consulta = document.getElementById("buscar").value.trim();
+  const buscando = consulta !== "";
+  document.getElementById("explorar").hidden = buscando;
+  document.getElementById("resultados").hidden = !buscando;
+  document.getElementById("limpiarBusqueda").hidden = !buscando;
+  const lista = document.getElementById("listaResultados"), titulo = document.getElementById("tituloResultados");
+  if (!buscando) { lista.innerHTML = ""; return; }
+  if (!guiasCargadas) { titulo.textContent = "Buscando…"; lista.innerHTML = `<div class="empty">Cargando las guías…</div>`; return; }
+  const {res, marcar} = buscarGuias(consulta);
+  titulo.textContent = res.length ? `${res.length} guía${res.length === 1 ? "" : "s"} encontrada${res.length === 1 ? "" : "s"}` : "Sin resultados";
+  if (!res.length) { lista.innerHTML = `<div class="empty">No encontré guías con «${esc(consulta)}».<br>Prueba con otra palabra, en español o en inglés.</div>`; return; }
+  lista.innerHTML = res.slice(0, 80).map(g => {
+    const i = guias.indexOf(g), ver = VISIBLE.test(g.archivo);
+    return `<article class="res" style="--c:var(${mat(g.asig).c})">
+      <button class="mini" ${ver ? `data-ver="${i}"` : "disabled"} data-src="${esc(g.archivo)}" ${g.portada ? `data-portada="${esc(g.portada)}"` : ""} aria-label="Ver ${esc(g.titulo)}"><span class="ph">📄</span></button>
+      <div class="info">
+        ${ver ? `<button class="abrir" data-ver="${i}">${resaltar(g.titulo, marcar)}</button>` : `<a class="abrir" href="${esc(g.archivo)}" download>${resaltar(g.titulo, marcar)}</a>`}
+        <button class="donde" data-ir="${i}" title="Ir a la carpeta de esta guía">📂 ${esc(donde(g))}</button>
+      </div>
+      ${ver ? `<button class="btn sec" data-ver="${i}" aria-label="Ver ${esc(g.titulo)}">${I.ojo}</button>` : `<a class="btn prim" href="${esc(g.archivo)}" download aria-label="Descargar ${esc(g.titulo)}">${I.bajar}</a>`}
+    </article>`;
+  }).join("");
+  lista.querySelectorAll(".mini[data-src]").forEach(el => vigia.observe(el));
+}
+function irACarpeta(g){
+  curso = g.curso; materia = g.asig; unidad = g.unidad || null;
+  try { localStorage.setItem("curso", curso); } catch(e){}
+  document.getElementById("buscar").value = "";
+  pintar();
+  document.getElementById("tituloLista").scrollIntoView({behavior:"smooth", block:"start"});
+}
+const cajaBuscar = document.getElementById("buscar");
+cajaBuscar.addEventListener("input", pintarBusqueda);
+cajaBuscar.addEventListener("keydown", e => { if (e.key === "Enter") cajaBuscar.blur(); if (e.key === "Escape") { cajaBuscar.value = ""; pintarBusqueda(); } });
+document.getElementById("limpiarBusqueda").addEventListener("click", () => { cajaBuscar.value = ""; pintarBusqueda(); cajaBuscar.focus(); });
+document.getElementById("listaResultados").addEventListener("click", e => {
+  const ir = e.target.closest("[data-ir]"); if (ir) { irACarpeta(guias[+ir.dataset.ir]); return; }
+  const b = e.target.closest("[data-ver]"); if (b) abrirVisor(guias[+b.dataset.ver]);
+});
 
 // ---------- Lectura de las guías desde las carpetas de GitHub ----------
 // Carpetas: guias/<curso>/<asignatura>/<archivo>
@@ -706,6 +892,7 @@ addEventListener("pageshow", e => { if (e.persisted) revisarAlVolver(); });
 cargarGuias().then(async d => {
   guias = d.guias; clavesDesc = new Set(d.descs.map(x => x.clave));
   await cargarDescripciones(d.descs);
+  guiasCargadas = true;
   // Link compartido: ?g=ruta → abre esa guía directo
   const pedida = new URLSearchParams(location.search).get("g");
   const g = pedida && guias.find(x => x.archivo === pedida);
@@ -713,7 +900,7 @@ cargarGuias().then(async d => {
   pintar();
   if (g && VISIBLE.test(g.archivo)) abrirVisor(g);
 }).catch(() => {
-  guias = []; pintar();
+  guias = []; guiasCargadas = true; pintar();
   document.getElementById("list").innerHTML = `<div class="empty">No pudimos cargar las guías. Intenta de nuevo en unos minutos.</div>`;
 });
 </script>
