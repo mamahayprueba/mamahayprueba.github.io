@@ -1,6 +1,6 @@
 """Revisa en OneSignal quién está suscrito a los avisos (sin mostrar claves ni identificadores)
 y, si se pide, manda un aviso de prueba a todos."""
-import json, os, re, sys, time, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
 _clave = os.environ.get("ONESIGNAL_API_KEY", "")
@@ -33,6 +33,10 @@ try:
               f"(notification_types={nt}, token={'sí' if p.get('identifier') else 'no'}, invalido={p.get('invalid_identifier')}), "
               f"última vez {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(p.get('last_active') or 0))}, "
               f"creada {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(p.get('created_at') or 0))}, sdk {p.get('sdk')}")
+        tok = p.get("identifier") or ""
+        print(f"    servidor de avisos: {urllib.parse.urlparse(tok).hostname if tok.startswith('http') else ('(sin url)' if tok else '(vacío)')}, "
+              f"claves web: {bool(p.get('web_auth'))}/{bool(p.get('web_p256'))}, sistema {p.get('device_os')}, modelo {p.get('device_model')}, "
+              f"sesiones {p.get('session_count')}, prueba {p.get('test_type')}")
     if not jugadores:
         print("Respuesta:", resp[:300])
 except Exception:
@@ -55,3 +59,17 @@ if os.environ.get("ENVIAR_PRUEBA", "").lower() == "true":
             c2 = {k: v for k, v in cuerpo.items() if k != "included_segments"}
             estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(c2, include_subscription_ids=ids))
             print(f"Aviso de prueba directo a las {len(ids)} suscripciones:", estado, limpio(resp))
+
+# Últimos avisos enviados y qué pasó con cada uno
+estado, resp = pedir("GET", f"https://onesignal.com/api/v1/notifications?app_id={app_id}&limit=8")
+print("Últimos avisos:", estado)
+try:
+    for n in json.loads(resp).get("notifications", []):
+        print(f"- {time.strftime('%H:%M UTC', time.gmtime(n.get('queued_at') or 0))} "
+              f"'{(n.get('headings') or {}).get('es') or (n.get('headings') or {}).get('en')}': "
+              f"enviados {n.get('successful')}, fallidos {n.get('failed')}, con error {n.get('errored')}, "
+              f"abiertos {n.get('converted')}, pendientes {n.get('remaining')}, "
+              f"destino {'directo' if n.get('include_player_ids') or n.get('include_subscription_ids') else n.get('included_segments')}, "
+              f"por plataforma {json.dumps(n.get('platform_delivery_stats'))}")
+except Exception:
+    print("Respuesta:", resp[:400])
