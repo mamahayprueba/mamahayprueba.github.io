@@ -102,5 +102,10 @@ for clave in candidatas:
         break
     print(f"Candidata {candidatas.index(clave)+1} ({len(clave)} caracteres) no sirvió.")
 print(estado, resp)
-if estado >= 400:
+try:
+    errores = json.loads(resp).get("errors")
+except Exception:
+    errores = None
+if estado >= 400 or errores:
+    print("OneSignal no mandó el aviso:", errores or resp)
     sys.exit(1)

@@ -1,0 +1,23 @@
+name: Revisar avisos (OneSignal)
+on:
+  workflow_dispatch:
+    inputs:
+      enviar_prueba:
+        description: "Mandar un aviso de prueba a todos"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: herramientas
+      - run: python3 herramientas/revisar_onesignal.py
+        env:
+          ENVIAR_PRUEBA: ${{ inputs.enviar_prueba }}
+          SITIO: https://mamahayprueba.github.io/
+          ONESIGNAL_APP_ID: 7e5e2743-72a7-4369-811f-2e9f8978aee0
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
