@@ -73,3 +73,14 @@ try:
               f"por plataforma {json.dumps(n.get('platform_delivery_stats'))}")
 except Exception:
     print("Respuesta:", resp[:400])
+
+# Prueba A/B: separa si lo que no se muestra es el texto o el enlace de la guía
+if os.environ.get("PRUEBA_AB", "").lower() == "true" and ids:
+    guia = SITIO + "?g=guias%2F4-basico%2Fmatematicas%2FCap%25C3%25ADtulo%25201%2F2026-12-13%2520COMPOSING%2520AND%2520DECOMPOSING%2520NUMBERS.pdf"
+    base = {"app_id": app_id, "target_channel": "push", "chrome_web_icon": SITIO + "iconos/icon-192.png", "include_subscription_ids": ids}
+    pruebas = [("A", "🔔 Prueba A", "Texto corto con el enlace de la guía.", guia),
+               ("B", "📚 Prueba B: Composing and decomposing numbers", "Nueva guía en Math · 4th Grade · Chapter 1. Toca para abrirla.", SITIO)]
+    for letra, h, c, u in pruebas:
+        e, r = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(base, headings={"en": h, "es": h}, contents={"en": c, "es": c}, url=u))
+        print(f"Prueba {letra}:", e, re.sub(r'"id":\s*"[^"]*"', '"id":"(ok)"', r))
+        time.sleep(15)

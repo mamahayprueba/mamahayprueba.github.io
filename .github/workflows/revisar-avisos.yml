@@ -6,6 +6,10 @@ on:
         description: "Mandar un aviso de prueba a todos"
         type: boolean
         default: false
+      prueba_ab:
+        description: "Mandar pruebas A y B (enlace de guía / texto de guía)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -18,6 +22,7 @@ jobs:
       - run: python3 herramientas/revisar_onesignal.py
         env:
           ENVIAR_PRUEBA: ${{ inputs.enviar_prueba }}
+          PRUEBA_AB: ${{ inputs.prueba_ab }}
           SITIO: https://mamahayprueba.github.io/
           ONESIGNAL_APP_ID: 7e5e2743-72a7-4369-811f-2e9f8978aee0
           ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
