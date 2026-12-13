@@ -24,6 +24,7 @@ print("Lista de suscripciones:", estado)
 try:
     d = json.loads(resp)
     jugadores = d.get("players", [])
+    ids = [p["id"] for p in jugadores if p.get("id")]
     print("Total registradas:", d.get("total_count", len(jugadores)))
     for p in jugadores:
         nt = p.get("notification_types")
@@ -35,6 +36,7 @@ try:
     if not jugadores:
         print("Respuesta:", resp[:300])
 except Exception:
+    ids = []
     print("Respuesta:", resp[:300])
 
 if os.environ.get("ENVIAR_PRUEBA", "").lower() == "true":
@@ -42,5 +44,14 @@ if os.environ.get("ENVIAR_PRUEBA", "").lower() == "true":
     cuerpo = {"app_id": app_id, "target_channel": "push", "included_segments": ["Total Subscriptions"],
               "headings": {"en": "🔔 Aviso de prueba", "es": "🔔 Aviso de prueba"}, "contents": {"en": t, "es": t},
               "url": SITIO, "chrome_web_icon": SITIO + "iconos/icon-192.png"}
-    estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", cuerpo)
-    print("Aviso de prueba:", estado, re.sub(r'"id":\s*"[^"]*"', '"id":"(ok)"', resp))
+    limpio = lambda r: re.sub(r'"id":\s*"[^"]*"', '"id":"(ok)"', r)
+    for seg in ("Total Subscriptions", "Subscribed Users", "Active Subscriptions"):
+        estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(cuerpo, included_segments=[seg]))
+        print(f"Aviso de prueba al grupo '{seg}':", estado, limpio(resp))
+        if estado < 400 and '"errors"' not in resp:
+            break
+    else:
+        if ids:
+            c2 = {k: v for k, v in cuerpo.items() if k != "included_segments"}
+            estado, resp = pedir("POST", "https://api.onesignal.com/notifications?c=push", dict(c2, include_subscription_ids=ids))
+            print(f"Aviso de prueba directo a las {len(ids)} suscripciones:", estado, limpio(resp))
