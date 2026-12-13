@@ -16,11 +16,14 @@ app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
 _clave = os.environ.get("ONESIGNAL_API_KEY", "")
 # La clave pegada en GitHub puede traer más texto (nombre, saltos de línea, espacios).
 # Se buscan las claves de OneSignal ("os_v2_...") dentro de lo guardado; si no hay, se usa todo sin espacios.
-candidatas = re.findall(r"os_v2_[A-Za-z0-9_]+", _clave) or ["".join(_clave.split())]
+# Candidatas: claves "os_v2_..." y, si no hay, cada palabra larga de lo guardado (claves antiguas).
+candidatas = re.findall(r"os_v2_[A-Za-z0-9_]+", _clave)
+candidatas += [t for t in re.split(r"[\s:=\"']+", _clave) if len(t) >= 20]
+candidatas.append("".join(_clave.split()))
 candidatas = list(dict.fromkeys(c for c in candidatas if c))
 clave = candidatas[0] if candidatas else ""
-# Revisión sin mostrar la clave
-print(f"Clave: {len(_clave.splitlines())} línea(s) guardada(s), {len(_clave)} caracteres; claves de OneSignal encontradas adentro: {sum(c.startswith('os_v2_') for c in candidatas)}")
+# Revisión sin mostrar la clave: largo de cada línea guardada
+print(f"Clave: {len(_clave.splitlines())} línea(s), largos {[len(l.strip()) for l in _clave.splitlines()]}; claves os_v2_ adentro: {sum(c.startswith('os_v2_') for c in candidatas)}; candidatas: {len(candidatas)}")
 
 if "sin aviso" in os.environ.get("MENSAJE", "").lower():
     print("El commit dice 'sin aviso': no se manda nada."); sys.exit(0)
@@ -78,13 +81,18 @@ def enviar(segmento):
     cuerpo = {"app_id": app_id, "target_channel": "push", "included_segments": [segmento],
               "headings": {"en": encabezado, "es": encabezado}, "contents": {"en": texto, "es": texto},
               "url": enlace, "chrome_web_icon": sitio + "iconos/icon-192.png"}
-    req = urllib.request.Request("https://api.onesignal.com/notifications?c=push", data=json.dumps(cuerpo).encode(),
-                                 headers={"Authorization": f"Key {clave}", "Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, r.read().decode()
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
+    estado, resp = 0, ""
+    for esquema in ("Key", "Basic"):   # "Basic" es para claves antiguas de OneSignal
+        req = urllib.request.Request("https://api.onesignal.com/notifications?c=push", data=json.dumps(cuerpo).encode(),
+                                     headers={"Authorization": f"{esquema} {clave}", "Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            estado, resp = e.code, e.read().decode()
+        if estado not in (401, 403):
+            break
+    return estado, resp
 
 for clave in candidatas:
     estado, resp = enviar("Total Subscriptions")
@@ -92,7 +100,7 @@ for clave in candidatas:
         estado, resp = enviar("Subscribed Users")   # nombre antiguo del grupo "todos"
     if estado not in (401, 403):
         break
-    print("Esa clave no sirvió, pruebo la siguiente si hay.")
+    print(f"Candidata {candidatas.index(clave)+1} ({len(clave)} caracteres) no sirvió.")
 print(estado, resp)
 if estado >= 400:
     sys.exit(1)
