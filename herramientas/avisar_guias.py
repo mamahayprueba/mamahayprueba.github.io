@@ -12,14 +12,22 @@ SEGURO = "-_.!~*'()"   # lo mismo que encodeURIComponent de la página
 
 antes, despues = os.environ["ANTES"], os.environ["DESPUES"]
 sitio = os.environ["SITIO"].rstrip("/") + "/"
-app_id, clave = os.environ.get("ONESIGNAL_APP_ID", "").strip(), os.environ.get("ONESIGNAL_API_KEY", "").strip()   # strip: la clave guardada puede traer un salto de línea
+app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
+_clave = os.environ.get("ONESIGNAL_API_KEY", "")
+# La clave pegada en GitHub puede traer saltos de línea o espacios: se quitan todos.
+clave = "".join(_clave.split())
+for pre in ("Key", "Bearer"):
+    if clave.startswith(pre) and not clave.startswith(pre.lower() + "_"):
+        clave = clave[len(pre):]
+# Revisión sin mostrar la clave: cuántas líneas traía, largo y si parece clave de OneSignal
+print(f"Clave: {len(_clave.splitlines())} línea(s) guardada(s), {len(clave)} caracteres, empieza como clave de OneSignal: {clave.startswith('os_v2_')}, solo caracteres normales: {clave.isascii() and clave.isprintable()}")
 
 if "sin aviso" in os.environ.get("MENSAJE", "").lower():
-    sys.exit("El commit dice 'sin aviso': no se manda nada.")
+    print("El commit dice 'sin aviso': no se manda nada."); sys.exit(0)
 if not app_id or not clave:
-    sys.exit("Falta el App ID o la clave de OneSignal: no se manda nada.")
+    print("Falta el App ID o la clave de OneSignal: no se manda nada."); sys.exit(0)
 if not antes or set(antes) == {"0"}:
-    sys.exit("Rama nueva: no se manda nada.")
+    print("Rama nueva: no se manda nada."); sys.exit(0)
 
 salida = subprocess.run(["git", "diff", "--name-only", "--diff-filter=A", "-z", antes, despues, "--", "guias/"],
                         capture_output=True, check=True).stdout.decode("utf-8")
@@ -40,7 +48,7 @@ for ruta in filter(None, salida.split("\0")):
     guias.append({"titulo": titulo, "grupo": f"{materia} · {curso}", "archivo": archivo})
 
 if not guias:
-    sys.exit("No hay guías nuevas en este cambio.")
+    print("No hay guías nuevas en este cambio."); sys.exit(0)
 
 grupos = list(dict.fromkeys(g["grupo"] for g in guias))
 if len(guias) == 1:
