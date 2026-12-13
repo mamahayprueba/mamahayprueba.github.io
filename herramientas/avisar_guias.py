@@ -46,25 +46,35 @@ for ruta in filter(None, salida.split("\0")):
     m = re.match(r"^\d{4}-\d{2}-\d{2}[\s_-]*(.*)$", titulo)
     if m and m.group(1):
         titulo = m.group(1)
-    titulo = re.sub(r"_+", " ", titulo).strip()
+    titulo = re.sub(r"\s+", " ", re.sub(r"_+", " ", titulo)).strip()
+    if titulo.isupper():   # TODO EN MAYÚSCULAS → "Composing and decomposing numbers"
+        titulo = titulo.capitalize()
     archivo = "/".join(urllib.parse.quote(x, safe=SEGURO) for x in p)
-    guias.append({"titulo": titulo, "grupo": f"{materia} · {curso}", "archivo": archivo})
+    lugar = f"{materia} · {curso}"
+    if len(p) == 5:   # carpeta de capítulo o unidad, como la muestra la página ("Capítulo" → "Chapter")
+        lugar += " · " + re.sub(r"^cap[ií]tulo\b", "Chapter", p[3].strip(), flags=re.I)
+    guias.append({"titulo": titulo, "grupo": f"{materia} · {curso}", "lugar": lugar, "archivo": archivo})
 
 if not guias:
     print("No hay guías nuevas en este cambio."); sys.exit(0)
 
 grupos = list(dict.fromkeys(g["grupo"] for g in guias))
 if len(guias) == 1:
-    encabezado, texto = f"📚 Nueva guía: {grupos[0]}", guias[0]["titulo"]
+    encabezado, texto = f"📚 {guias[0]['titulo']}", f"Nueva guía en {guias[0]['lugar']}. Toca para abrirla."
     enlace = f"{sitio}?g={urllib.parse.quote(guias[0]['archivo'], safe=SEGURO)}"
 elif len(grupos) == 1:
-    encabezado, texto = f"📚 {len(guias)} guías nuevas: {grupos[0]}", ", ".join(g["titulo"] for g in guias)
+    lugares = list(dict.fromkeys(g["lugar"] for g in guias))
+    encabezado = f"📚 {len(guias)} guías nuevas en {grupos[0]}"
+    texto = " · ".join(g["titulo"] for g in guias) if len(lugares) == 1 and lugares[0] == grupos[0] \
+        else " · ".join(f"{g['titulo']} ({g['lugar'].split(' · ')[-1]})" if g["lugar"] != grupos[0] else g["titulo"] for g in guias)
     enlace = sitio
 else:
-    encabezado, texto = f"📚 {len(guias)} guías nuevas", ", ".join(grupos)
+    encabezado, texto = f"📚 {len(guias)} guías nuevas", " · ".join(f"{g['titulo']} ({g['lugar']})" for g in guias)
     enlace = sitio
+if len(encabezado) > 70:
+    encabezado = encabezado[:67].rstrip() + "…"
 if len(texto) > 140:
-    texto = texto[:137].rstrip(" ,") + "…"
+    texto = texto[:137].rstrip(" ,·") + "…"
 print(encabezado, "|", texto, "|", enlace)
 
 # Espera a que la página publique la guía (para que al tocar el aviso ya se pueda abrir)
