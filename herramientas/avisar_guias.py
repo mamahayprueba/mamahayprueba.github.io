@@ -14,13 +14,13 @@ antes, despues = os.environ["ANTES"], os.environ["DESPUES"]
 sitio = os.environ["SITIO"].rstrip("/") + "/"
 app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
 _clave = os.environ.get("ONESIGNAL_API_KEY", "")
-# La clave pegada en GitHub puede traer saltos de línea o espacios: se quitan todos.
-clave = "".join(_clave.split())
-for pre in ("Key", "Bearer"):
-    if clave.startswith(pre) and not clave.startswith(pre.lower() + "_"):
-        clave = clave[len(pre):]
-# Revisión sin mostrar la clave: cuántas líneas traía, largo y si parece clave de OneSignal
-print(f"Clave: {len(_clave.splitlines())} línea(s) guardada(s), {len(clave)} caracteres, empieza como clave de OneSignal: {clave.startswith('os_v2_')}, solo caracteres normales: {clave.isascii() and clave.isprintable()}")
+# La clave pegada en GitHub puede traer más texto (nombre, saltos de línea, espacios).
+# Se buscan las claves de OneSignal ("os_v2_...") dentro de lo guardado; si no hay, se usa todo sin espacios.
+candidatas = re.findall(r"os_v2_[A-Za-z0-9_]+", _clave) or ["".join(_clave.split())]
+candidatas = list(dict.fromkeys(c for c in candidatas if c))
+clave = candidatas[0] if candidatas else ""
+# Revisión sin mostrar la clave
+print(f"Clave: {len(_clave.splitlines())} línea(s) guardada(s), {len(_clave)} caracteres; claves de OneSignal encontradas adentro: {sum(c.startswith('os_v2_') for c in candidatas)}")
 
 if "sin aviso" in os.environ.get("MENSAJE", "").lower():
     print("El commit dice 'sin aviso': no se manda nada."); sys.exit(0)
@@ -86,9 +86,13 @@ def enviar(segmento):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()
 
-estado, resp = enviar("Total Subscriptions")
-if estado >= 400 or "segment" in resp.lower() and "error" in resp.lower():
-    estado, resp = enviar("Subscribed Users")   # nombre antiguo del grupo "todos"
+for clave in candidatas:
+    estado, resp = enviar("Total Subscriptions")
+    if estado >= 400 and estado not in (401, 403) or "segment" in resp.lower() and "error" in resp.lower():
+        estado, resp = enviar("Subscribed Users")   # nombre antiguo del grupo "todos"
+    if estado not in (401, 403):
+        break
+    print("Esa clave no sirvió, pruebo la siguiente si hay.")
 print(estado, resp)
 if estado >= 400:
     sys.exit(1)
