@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
     paths: ["guias/**"]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit de una subida cuyo aviso no salió (se vuelve a mandar)"
+        required: true
 permissions:
   contents: read
 jobs:
@@ -18,8 +23,8 @@ jobs:
           sparse-checkout: herramientas
       - run: python3 herramientas/avisar_guias.py
         env:
-          ANTES: ${{ github.event.before }}
-          DESPUES: ${{ github.sha }}
+          ANTES: ${{ github.event_name == 'workflow_dispatch' && format('{0}~1', inputs.commit) || github.event.before }}
+          DESPUES: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.sha }}
           MENSAJE: ${{ github.event.head_commit.message }}
           SITIO: https://mamahayprueba.github.io/
           ONESIGNAL_APP_ID: 7e5e2743-72a7-4369-811f-2e9f8978aee0
