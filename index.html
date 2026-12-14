@@ -48,6 +48,13 @@
   dialog#ayuda ol li{counter-increment:paso;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.12);line-height:1.35}
   dialog#ayuda ol li::before{content:counter(paso);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
   dialog#ayuda .ico{display:inline-block;vertical-align:-4px;width:20px;height:20px;color:#007aff}
+  dialog#ayuda .pestanas{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:12px;background:rgba(127,127,127,.14)}
+  dialog#ayuda .pestanas[hidden]{display:none}
+  dialog#ayuda .pestanas button{flex:1;width:auto;margin:0;padding:9px 6px;border-radius:9px;background:transparent;color:var(--text);font-size:14px}
+  dialog#ayuda .pestanas button[aria-selected="true"]{background:var(--accent);color:#fff}
+  dialog#ayuda .nota{margin:-2px 0 14px;padding:10px 12px;border-radius:12px;background:#fff6d6;color:#5a4300;font-size:14px;line-height:1.35}
+  dialog#ayuda .nota[hidden]{display:none}
+  dialog#ayuda #ayudaInstalar{margin-bottom:10px;background:#1fa855}
   #ayudaFlecha{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font-weight:800;font-size:15px;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,.6);animation:rebote 1s ease-in-out infinite;pointer-events:none}
   #ayudaFlecha[hidden]{display:none}
   #ayudaFlecha span{display:block;font-size:34px;line-height:1}
@@ -337,7 +344,7 @@
       <h1 class="sr">¡Mamá, hay prueba!</h1>
       <p class="lema">Guías listas para salvar la tarde.</p>
       <p class="lema2">Resúmenes y ejercicios sin estrés, material de estudio listo para imprimir.</p>
-      <button class="instalar" id="instalar" hidden>📲 Agregar al celular</button><button class="instalar" id="avisos" hidden>🔔 Avisarme de guías nuevas</button>
+      <button class="instalar" id="instalar" hidden>📲 Cómo instalar la app</button><button class="instalar" id="avisos" hidden>🔔 Avisarme de guías nuevas</button>
     </div>
   </div>
   <button class="libro" id="libro" type="button" aria-label="Libro: toca para pasar la página" title="¡Toca para pasar la página!">
@@ -418,8 +425,14 @@
 
 <dialog id="ayuda">
   <h3 id="ayudaTitulo">📲 Agregar al celular</h3>
+  <div class="pestanas" id="ayudaPestanas" role="tablist" hidden>
+    <button type="button" role="tab" data-so="android" aria-selected="true">🤖 Android</button>
+    <button type="button" role="tab" data-so="iphone" aria-selected="false">🍎 iPhone</button>
+  </div>
   <p id="ayudaTexto"></p>
   <ol id="ayudaPasos"></ol>
+  <p class="nota" id="ayudaNota" hidden></p>
+  <button id="ayudaInstalar" hidden>📲 Instalar ahora</button>
   <button id="ayudaCopiar" class="sec" hidden>📋 Copiar enlace</button>
   <button id="ayudaOk">Entendido</button>
   <div id="ayudaFlecha" hidden><span>⬇️</span>Compartir</div>
@@ -753,13 +766,37 @@ function ayuda(texto, pasos, opciones = {}){
   document.getElementById("ayudaPasos").innerHTML = pasos.map(p => `<li><span>${p}</span></li>`).join("");
   document.getElementById("ayudaFlecha").hidden = !opciones.flecha;
   document.getElementById("ayudaCopiar").hidden = !opciones.copiar;
-  document.getElementById("ayuda").showModal();
+  document.getElementById("ayudaPestanas").hidden = !opciones.pestanas;
+  document.getElementById("ayudaNota").hidden = !opciones.nota;
+  document.getElementById("ayudaNota").innerHTML = opciones.nota || "";
+  document.getElementById("ayudaInstalar").hidden = !opciones.instalar;
+  const d = document.getElementById("ayuda");
+  if (!d.open) d.showModal();
 }
-botonInstalar.addEventListener("click", async () => {
-  if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; if (r.outcome === "accepted") botonInstalar.hidden = true; pedidoInstalar = null; return; }
-  if (esIOS && esSafariIOS) ayuda("Así queda la página como una app en tu iPhone:", [`Toca el botón <b>Compartir</b> ${ICONO_COMPARTIR} (abajo en la pantalla; si no lo ves, toca <b>⋯</b>).`, "Desliza hacia arriba y elige <b>Agregar a inicio</b>.", "Toca <b>Agregar</b> (arriba a la derecha)."], { flecha: !/ipad/i.test(navigator.userAgent) && !(navigator.platform === "MacIntel") });
-  else if (esIOS) ayuda("Para agregarla al iPhone necesitas Safari:", ["Toca <b>Copiar enlace</b> aquí abajo y pégalo en <b>Safari</b>.", `En Safari toca <b>Compartir</b> ${ICONO_COMPARTIR}.`, "Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>."], { copiar: true });
-  else ayuda("Así queda la página como una app en tu celular:", ["Toca el menú <b>⋮</b> del navegador (arriba a la derecha).", "Elige <b>Agregar a la pantalla principal</b> o <b>Instalar app</b>.", "Confirma con <b>Agregar</b>."]);
+const NOTA_AVISOS_IOS = "🔔 En iPhone, los avisos de guías nuevas llegan solo si la app está agregada a la pantalla de inicio.";
+function pasosInstalar(so){
+  const aqui = so === (esIOS ? "iphone" : "android");   // ¿son los pasos de este mismo teléfono?
+  const titulo = "📲 Cómo instalar la app";
+  const op = { titulo, pestanas: true };
+  document.querySelectorAll("#ayudaPestanas [data-so]").forEach(b => b.setAttribute("aria-selected", b.dataset.so === so));
+  if (so === "iphone") {
+    if (aqui && !esSafariIOS)
+      return ayuda("En iPhone se instala desde Safari:", ["Toca <b>Copiar enlace</b> aquí abajo y pégalo en <b>Safari</b>.", `En Safari toca <b>Compartir</b> ${ICONO_COMPARTIR} (abajo en la pantalla).`, "Elige <b>Agregar a inicio</b> y luego toca <b>Agregar</b>."], { ...op, copiar: true, nota: NOTA_AVISOS_IOS });
+    return ayuda("Abre la página en Safari y sigue estos pasos:", [`Toca el botón <b>Compartir</b> ${ICONO_COMPARTIR} (abajo en la pantalla; si no lo ves, toca <b>⋯</b>).`, "Desliza hacia arriba y elige <b>Agregar a inicio</b>.", "Toca <b>Agregar</b> (arriba a la derecha). Listo: queda el ícono en tu pantalla."], { ...op, nota: NOTA_AVISOS_IOS, flecha: aqui && !/ipad/i.test(navigator.userAgent) && navigator.platform !== "MacIntel" });
+  }
+  if (aqui && pedidoInstalar)
+    return ayuda("En este teléfono se instala con un solo toque:", ["Toca <b>📲 Instalar ahora</b> aquí abajo.", "Confirma con <b>Instalar</b>.", "Listo: queda el ícono en tu pantalla de inicio."], { ...op, instalar: true });
+  return ayuda("Abre la página en Chrome y sigue estos pasos:", ["Toca el menú <b>⋮</b> (arriba a la derecha).", "Elige <b>Agregar a la pantalla principal</b> o <b>Instalar app</b>.", "Confirma con <b>Instalar</b> o <b>Agregar</b>. Listo: queda el ícono en tu pantalla."], { ...op, nota: "¿Usas el navegador de Samsung? Toca <b>≡</b> (abajo a la derecha), luego <b>Agregar página a</b> y <b>Pantalla de inicio</b>." });
+}
+botonInstalar.addEventListener("click", () => pasosInstalar(esIOS ? "iphone" : "android"));
+document.querySelectorAll("#ayudaPestanas [data-so]").forEach(b => b.addEventListener("click", () => pasosInstalar(b.dataset.so)));
+document.getElementById("ayudaInstalar").addEventListener("click", async () => {
+  if (!pedidoInstalar) return;
+  document.getElementById("ayuda").close();
+  pedidoInstalar.prompt();
+  const r = await pedidoInstalar.userChoice;
+  if (r.outcome === "accepted") botonInstalar.hidden = true;
+  pedidoInstalar = null;
 });
 document.getElementById("ayudaOk").addEventListener("click", () => document.getElementById("ayuda").close());
 document.getElementById("ayudaCopiar").addEventListener("click", async e => {
