@@ -246,6 +246,30 @@
   #verTodas[hidden]{display:none}
   #aviso-fav{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#22252b;color:#fff;font-weight:800;font-size:15px;padding:11px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:1000;max-width:calc(100% - 32px);text-align:center}
   #aviso-fav.ver{opacity:1;transform:translate(-50%,0)}
+  /* ---------- Vistas hace poco (guardadas en este teléfono) ---------- */
+  #recientes{margin:0 0 18px}
+  #recientes[hidden]{display:none}
+  #recientes .cab{display:flex;align-items:center;gap:8px;margin:4px 2px 10px}
+  #recientes h2{margin:0;flex:1}
+  #borrarRecientes{background:none;border:0;color:var(--muted);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;padding:8px 4px;min-height:40px}
+  .fila-recientes{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .reciente{--c:var(--otros);flex:0 0 128px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:14px;overflow:hidden;padding:0;text-align:left;color:var(--text);font:inherit;cursor:pointer;display:flex;flex-direction:column}
+  .reciente:active{transform:scale(.97)}
+  .reciente .mini{position:relative;display:grid;width:100%;height:92px;flex:none;background:#fff;display:grid;place-items:center;overflow:hidden;border-bottom:1px solid var(--line)}
+  .reciente .mini canvas,.reciente .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+  .reciente .mini .ph{font-size:28px;opacity:.5}
+  .reciente .txt{padding:8px 9px 10px;display:flex;flex-direction:column;gap:3px}
+  .reciente b{font-size:13.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .reciente small{color:var(--c);font-size:12px;font-weight:800}
+  .reciente em{font-style:normal;color:var(--muted);font-size:11.5px;font-weight:700}
+  /* ---------- Contador de guías por carpeta ---------- */
+  .curso{position:relative}
+  .curso .n{position:absolute;top:-6px;right:-2px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ffd54a;color:#3a2a00;font-size:12px;font-weight:900;line-height:22px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .curso .n.cero{background:var(--line);color:var(--muted);box-shadow:none}
+  .curso[aria-pressed="true"] .n{background:#fff;color:var(--accent)}
+  .materia span.cuenta,.unidad span.cuenta{align-self:flex-start;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font-weight:900;font-size:13px;padding:3px 10px;border-radius:999px}
+  .materia span.cuenta.cero,.unidad span.cuenta.cero{background:transparent;color:var(--muted);font-weight:700;padding:3px 0}
+  .cursos{padding-top:12px}
   footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 30px}
 
   /* ---------- Visor ---------- */
@@ -355,6 +379,10 @@
     <h2 id="tituloMisGuias">⭐ Mis guías <small id="cuentaMisGuias"></small></h2>
     <div class="resultados" id="listaMisGuias"></div>
     <button id="verTodas" type="button" hidden></button>
+  </section>
+  <section id="recientes" hidden aria-labelledby="tituloRecientes">
+    <div class="cab"><h2 id="tituloRecientes">🕘 Vistas hace poco</h2><button id="borrarRecientes" type="button">Borrar</button></div>
+    <div class="fila-recientes" id="filaRecientes"></div>
   </section>
   <aside class="aviso" aria-label="Sobre esta página">
     <div class="ic" aria-hidden="true">💜</div>
@@ -557,6 +585,43 @@ function pintarFavs(){
   mas.textContent = verTodasFavs ? "Ver menos" : `Ver todas (${filas.length})`;
   document.querySelectorAll("#listaMisGuias .mini[data-src]").forEach(el => vigia.observe(el));
 }
+// ---------- Vistas hace poco ----------
+// Las últimas guías abiertas en este teléfono (no necesita cuenta). Se anotan al abrir una guía
+// y la fila se repinta al cerrarla, para que no se mueva nada mientras se está leyendo.
+const CLAVE_VISTAS = "vistasHacePoco", MAX_VISTAS = 8;
+let vistas = [];
+try { const x = JSON.parse(localStorage.getItem(CLAVE_VISTAS)); if (Array.isArray(x)) vistas = x.filter(v => v && v.archivo && v.titulo); } catch(e){}
+function guardarVistas(){ try { localStorage.setItem(CLAVE_VISTAS, JSON.stringify(vistas)); } catch(e){} }
+function anotarVista(g){
+  if (!g) return;
+  vistas = [{archivo: g.archivo, titulo: g.titulo, curso: g.curso, asig: g.asig, unidad: g.unidad || "", t: Date.now()}, ...vistas.filter(v => !mismaGuia(v, g))].slice(0, MAX_VISTAS);
+  guardarVistas();
+}
+function cuandoVista(t){
+  const dia = d => { const x = new Date(d); x.setHours(0,0,0,0); return x.getTime(); };
+  const dias = Math.round((dia(Date.now()) - dia(t)) / 864e5);
+  if (dias <= 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  if (dias < 7) return `Hace ${dias} días`;
+  const d = new Date(t); return `${d.getDate()} de ${meses[d.getMonth()]}`;
+}
+function pintarRecientes(){
+  const caja = document.getElementById("recientes");
+  // Si las guías no cargaron (sin internet), no se muestra nada ni se borra nada
+  if (!guiasCargadas || !guias.length) { caja.hidden = true; return; }
+  const filas = vistas.map(v => ({v, g: guiaDeFav(v)})).filter(x => x.g);   // las guías que ya no están se saltan
+  if (filas.length !== vistas.length) { vistas = filas.map(x => x.v); guardarVistas(); }
+  if (!filas.length) { caja.hidden = true; return; }
+  caja.hidden = false;
+  document.getElementById("filaRecientes").innerHTML = filas.map(({v, g}) => {
+    const i = guias.indexOf(g), ver = VISIBLE.test(g.archivo);
+    const dentro = `<span class="mini" data-src="${esc(g.archivo)}" ${g.portada ? `data-portada="${esc(g.portada)}"` : ""}><span class="ph">📄</span></span>
+      <span class="txt"><b>${esc(g.titulo)}</b><small>${esc(nom(g.asig))} · ${esc(gra(g.curso).replace(" Grade", ""))}</small><em>${cuandoVista(v.t)}</em></span>`;
+    return ver ? `<button class="reciente" type="button" style="--c:var(${mat(g.asig).c})" data-ver="${i}" aria-label="Ver ${esc(g.titulo)}">${dentro}</button>`
+               : `<a class="reciente" style="--c:var(${mat(g.asig).c})" href="${esc(g.archivo)}" download>${dentro}</a>`;
+  }).join("");
+  document.querySelectorAll("#filaRecientes .mini[data-src]").forEach(el => vigia.observe(el));
+}
 let descr = {}, clavesDesc = new Set();   // descripciones de carpetas: "curso|asignatura|unidad"
 const bonito = t => String(t).replace(/_/g, " ").replace(/^cap[ií]tulo\b/i, "Chapter");
 const unidadesDe = (c, a) => {
@@ -567,10 +632,12 @@ const unidadesDe = (c, a) => {
 };
 try { const s = localStorage.getItem("curso"); if (CURSOS.includes(s)) curso = s; } catch(e){}
 
+const cuenta = n => `<span class="cuenta${n ? "" : " cero"}">${n ? `📄 ${n} guía${n===1?"":"s"}` : "Aún sin guías"}</span>`;
 function pintarCursos(){
   document.getElementById("cursos").innerHTML = CURSOS.map(c => {
     const [num, nivel] = gra(c).split(" ");
-    return `<button class="curso" aria-pressed="${c===curso}" data-c="${c}">${num}<small>${nivel}</small></button>`;
+    const n = guias.filter(g => g.curso===c).length;
+    return `<button class="curso" aria-pressed="${c===curso}" data-c="${c}" aria-label="${gra(c)}: ${n} guía${n===1?"":"s"}">${num}<small>${nivel}</small>${guiasCargadas ? `<span class="n${n?"":" cero"}" aria-hidden="true">${n}</span>` : ""}</button>`;
   }).join("");
 }
 function pintarMaterias(){
@@ -578,7 +645,7 @@ function pintarMaterias(){
   document.getElementById("materias").innerHTML = MATERIAS.map(m => {
     const n = guias.filter(g => g.curso===curso && g.asig===m.n).length;
     return `<button class="materia" style="--c:var(${m.c})" aria-pressed="${materia===m.n}" data-m="${m.n}">
-      <div class="ico">${m.i}</div><b>${nom(m.n)}</b><span>${n} guía${n===1?"":"s"}</span>${descr[`${curso}|${m.n}|`] ? `<em class="desc">${esc(descr[`${curso}|${m.n}|`])}</em>` : ""}</button>`;
+      <div class="ico">${m.i}</div><b>${nom(m.n)}</b>${cuenta(n)}${descr[`${curso}|${m.n}|`] ? `<em class="desc">${esc(descr[`${curso}|${m.n}|`])}</em>` : ""}</button>`;
   }).join("");
 }
 const vacio = `<div class="empty"><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M20 22c13-5 26-5 40 3v44c-14-8-27-8-40-3z" fill="#fff" stroke="#9aa0aa" stroke-width="3" stroke-linejoin="round"/><path d="M100 22c-13-5-26-5-40 3v44c14-8 27-8 40-3z" fill="#fff" stroke="#9aa0aa" stroke-width="3" stroke-linejoin="round"/><path d="M88 8l3 7 7 .7-5.3 4.8 1.5 7-6.2-3.6-6.2 3.6 1.5-7-5.3-4.8 7-.7z" fill="#ffd54a"/></svg>Todavía no hay guías aquí. ¡Pronto se subirán!</div>`;
@@ -627,10 +694,10 @@ function pintarUnidades(){
     const n = guias.filter(g => g.curso===curso && g.asig===materia && g.unidad===u).length;
     const d = descr[`${curso}|${materia}|${u}`];
     return `<button class="unidad" style="--c:var(${mat(materia).c})" aria-pressed="${unidad===u}" data-u="${esc(u)}">
-      <b>${esc(bonito(u))}</b><span>${n} guía${n===1?"":"s"}</span>${d ? `<em class="desc">${esc(d)}</em>` : ""}</button>`;
+      <b>${esc(bonito(u))}</b>${cuenta(n)}${d ? `<em class="desc">${esc(d)}</em>` : ""}</button>`;
   }).join("");
 }
-function pintar(){ pintarCursos(); pintarMaterias(); pintarUnidades(); pintarLista(); pintarBusqueda(); pintarFavs(); }
+function pintar(){ pintarCursos(); pintarMaterias(); pintarUnidades(); pintarLista(); pintarBusqueda(); pintarFavs(); pintarRecientes(); }
 
 // ---------- Visor ----------
 const visor = document.getElementById("visor");
@@ -643,7 +710,7 @@ async function abrirVisor(g){
   const d = document.getElementById("vDesc"); d.href = g.archivo; d.innerHTML = `${I.bajar}<span>Descargar</span>`;
   const w = document.getElementById("vWa"); w.href = linkWa(g); w.innerHTML = I.wa;
   document.getElementById("vImp").innerHTML = I.imp;
-  guiaAbierta = g;
+  guiaAbierta = g; anotarVista(g);
   const vf = document.getElementById("vFav"); vf.innerHTML = I.estrella; marcarEstrellas();
   const caja = document.getElementById("vPags");
   caja.innerHTML = `<div class="vmsg">Cargando guía…</div>`; caja.scrollTop = 0;
@@ -716,7 +783,7 @@ document.getElementById("ayuda").addEventListener("close", () => { document.getE
 window.addEventListener("appinstalled", () => { botonInstalar.hidden = true; });
 document.getElementById("vCerrar").addEventListener("click", cerrarVisor);
 visor.addEventListener("click", e => { if (e.target === visor) cerrarVisor(); });
-visor.addEventListener("close", () => { turnoVisor++; document.getElementById("vPags").innerHTML = ""; });
+visor.addEventListener("close", () => { turnoVisor++; document.getElementById("vPags").innerHTML = ""; pintarRecientes(); });
 
 // ---------- Eventos ----------
 document.getElementById("cursos").addEventListener("click", e => {
@@ -911,6 +978,10 @@ document.getElementById("listaMisGuias").addEventListener("click", e => {
   const ir = e.target.closest("[data-ir]"); if (ir) { irACarpeta(guias[+ir.dataset.ir]); return; }
   const b = e.target.closest("[data-ver]"); if (b) abrirVisor(guias[+b.dataset.ver]);
 });
+document.getElementById("filaRecientes").addEventListener("click", e => {
+  const b = e.target.closest("[data-ver]"); if (b) abrirVisor(guias[+b.dataset.ver]);
+});
+document.getElementById("borrarRecientes").addEventListener("click", () => { vistas = []; guardarVistas(); pintarRecientes(); avisoFav("Lista de vistas hace poco borrada"); });
 document.getElementById("verTodas").addEventListener("click", () => { verTodasFavs = !verTodasFavs; pintarFavs(); });
 addEventListener("storage", e => {   // si la app está abierta en otra pestaña
   if (e.key !== CLAVE_FAVS) return;
